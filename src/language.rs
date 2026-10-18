@@ -8,7 +8,6 @@ pub enum Language {
     Python,
     JavaScript,
     Clang,
-    Markdown,
     Html,
     Docker,
     Shell,

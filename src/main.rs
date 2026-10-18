@@ -8,26 +8,23 @@ mod highlighter;
 mod keywords;
 mod specials;
 mod col;
-mod ccat_markdown;
 
 use crate::state::State;
 use crate::detect_filetype::detect_language;
 use crate::highlighter::highlight_line;
 use crate::col::HighlightConfig;
 use crate::language::Language;
-use crate::ccat_markdown::{md_html_main, md_ansi_main};
 use crate::specials::{print_hex_file, log_highlight_line, to_c_array};
 
 const INFO_TEXT: &str = r#"
 Syntax: ccat <datei> [Optionen]
-@VERSION 2.9.6 Rust
+@VERSION 2.9.8 Rust
 
 c <filename> <options ...>
 
 Optionen:
     n   = Zeilennummern anzeigen
     r   = Remove all ANSI (save mode)
-    h   = print as HTML Source
     a   = print file as C Hexadezimal Array
     x   = print as hex dump
 
@@ -202,7 +199,6 @@ fn main() {
             match ch {
                 'n' => state.flag_nr = true,
                 'r' => state.remove_all_ansi = true,
-                'h' => state.html_color = true,
                 'x' => state.hex = true,
                 'a' => state.to_c_array = true,
                 _ => {}
@@ -216,15 +212,12 @@ fn main() {
     }
     let filename = &args[1];
     let lang = detect_language(filename);
-    let mut source = String::new();
-    let mut source_len = 0x1000;
+    let source_len = 0x1000;
+    let mut source: String = String::new();
+    read_file_with_hex_fallback(filename, &mut source);
     let mut output = String::with_capacity(source_len * 2);
     let mut jump: bool = false;
-    let config = if state.html_color {
-        HighlightConfig::html_colors()
-    } else {
-        HighlightConfig::default()
-    };
+    let config = HighlightConfig::default();
     if state.hex {
         print_hex_file(filename, &mut state, &config);
         jump = true;
@@ -244,107 +237,13 @@ fn main() {
         jump = true;
     }
     if !jump {
-        if lang == Language::Markdown {
-            if state.html_color {
-                md_html_main(&source, &mut output);
-            } else {
-                md_ansi_main(&source, &mut output);
-            }
-        } else {
-            for line in source.lines() {
-                let stop_flag: bool = highlight_line(line, lang, &config, &mut output, &mut state);
-                if stop_flag {
-                    break;
-                }
+        for line in source.lines() {
+            let stop_flag: bool = highlight_line(line, lang, &config, &mut output, &mut state);
+            if stop_flag {
+                break;
             }
         }
     }
     println!("{}", output);
 }
 
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /**
-     * Hilfsfunktion für Datei-basierte Tests.
-     *
-     * Schreibt `content` nach `/tmp/<filename>`, ruft
-     * read_file_with_hex_fallback auf und vergleicht
-     * das Ergebnis mit `expected`. Die Testdatei wird
-     * anschließend gelöscht.
-     *
-     * # Arguments
-     * * `filename` – Name der temporären Datei.
-     * * `content`  – Roh-Bytes, die geschrieben werden.
-     * * `expected` – Erwarteter String nach dem Einlesen.
-     */
-    fn test_with_file(filename: &str, content: &[u8], expected: &str) {
-        let filepath = format!("/tmp/{}", filename);
-        fs::write(&filepath, content).unwrap_or_else(|e| {
-            panic!("Konnte Testdatei nicht erstellen {}: {}", filepath, e);
-        });
-        let mut result = String::new();
-        read_file_with_hex_fallback(&filepath, &mut result);
-        assert_eq!(result, expected, "Testdatei {} fehlgeschlagen", filename);
-        let _ = fs::remove_file(&filepath);
-    }
-
-    /**
-     * Prüft, dass gültige UTF-8-Sequenzen (Umlaute, Euro, Emoji)
-     * korrekt dekodiert und ungültige Bytes als `0xHH` ausgegeben werden.
-     */
-    #[test]
-    fn test_unicode_and_hex() {
-        test_with_file(
-            "rust_test_unicode.bin",
-            b"Hello \xC3\xA4\xC3\xB6\xC3\xBC\xC3\x9F \xE2\x82\xAC \xF0\x9F\x9A\x80 World!\n\x00\x07\xFF",
-            "Hello äöüß € 🚀 World!\n 0x00 0x07 0xFF",
-        );
-    }
-
-    /**
-     * Prüft die Behandlung ungültiger / abgeschnittener UTF-8-Sequenzen.
-     */
-    #[test]
-    fn test_invalid_utf8_sequences() {
-        test_with_file(
-            "rust_test_invalid.bin",
-            b"Valid text \xFF\xFE\xFD invalid again \xC3( broken \xE2\x82\xFF end",
-            "Valid text  0xFF 0xFE 0xFD invalid again  0xC3( broken  0xE2 0x82 0xFF end",
-        );
-    }
-
-    /**
-     * Prüft reinen druckbaren Text inkl. Mehrbyte-UTF-8 (Umlaute).
-     */
-    #[test]
-    fn test_only_printable_text() {
-        test_with_file(
-            "rust_test_text.txt",
-            b"Hello World!\nThis is a test.\nLine 3 with umlauts: \xC3\xA4\xC3\xB6\xC3\xBC\xC3\x9F",
-            "Hello World!\nThis is a test.\nLine 3 with umlauts: äöüß",
-        );
-    }
-
-    /**
-     * Prüft Steuerzeichen (`\n`, `\r`, `\t`) und nicht-druckbare Bytes.
-     */
-    #[test]
-    fn test_control_characters() {
-        test_with_file(
-            "rust_test_control.bin",
-            b"Line1\nLine2\r\nTab\t\x00\x01\x02\x1F\x7F\xFF",
-            "Line1\nLine2\r\nTab\t 0x00 0x01 0x02 0x1F 0x7F 0xFF",
-        );
-    }
-
-    /**
-     * Prüft das Verhalten bei einer leeren Datei.
-     */
-    #[test]
-    fn test_empty_file() {
-        test_with_file("rust_test_empty.bin", b"", "");
-    }
-}

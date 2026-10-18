@@ -38,7 +38,6 @@ pub fn detect_language(filename: &str) -> Language {
             "py" => return Language::Python,
             "js" => return Language::JavaScript,
             "c" | "h" | "cpp" | "ino" => return Language::Clang,
-            "md" => return Language::Markdown,
             "html" | "htm" | "xml" => return Language::Html,
             "sh" => return Language::Shell,
             "asm" => return Language::AsmX86,
@@ -76,7 +75,6 @@ mod tests {
         assert_eq!(detect_language("lib.rs"), Language::Rust);
         assert_eq!(detect_language("Main.java"), Language::LangJava);
         assert_eq!(detect_language("script.sh"), Language::Shell);
-        assert_eq!(detect_language("README.md"), Language::Markdown);
         assert_eq!(detect_language("index.html"), Language::Html);
         assert_eq!(detect_language("query.sql"), Language::Sql);
         assert_eq!(detect_language("boot.asm"), Language::AsmX86);
@@ -114,3 +112,4 @@ mod tests {
         );
     }
 }
+
