@@ -70,7 +70,7 @@ pub static ASM_X86_KEYWORDS: &[Keyword] = &[
     Keyword("vmovdqa64"), Keyword("vpcmpneqq"), Keyword("kmovd"), Keyword("vzeroupper"),
     Keyword("vmovdqu"), Keyword("vmovdqa"), Keyword("vmovmskpd"), Keyword("vpmovmskb"),
     Keyword("vmovdqu8"), Keyword("vpcmpneqb"), Keyword("kmovq"), Keyword("vpcmpeqq"),
-    Keyword("vpcmpeqb"), Keyword("jz"), Keyword("jnz")
+    Keyword("vpcmpeqb"), Keyword("jz")
 ];
 
 pub static ASM_8051_KEYWORDS: &[Keyword] = &[
@@ -108,7 +108,7 @@ pub static KEYWORDS_C: &[Keyword] = &[
     Keyword("short"), Keyword("include"), Keyword("define"), Keyword("ifdef"), Keyword("endif"),
     Keyword("pragma"), Keyword("error"), Keyword("do"), Keyword("ifndef"),
     Keyword("size_t"), Keyword("ssize_t"), Keyword("undef"), 
-    Keyword("defined"), Keyword("ifndef"), Keyword("elif"), Keyword("goto")
+    Keyword("defined"), Keyword("ifndef"), Keyword("elif"), Keyword("goto"), Keyword("uint64_t")
 ];
 
 pub static SHELL_KEYWORDS: &[Keyword] = &[

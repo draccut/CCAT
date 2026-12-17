@@ -1,3 +1,5 @@
+use std::fs;
+
 use crate::keywords::{
     ASM_8051_KEYWORDS, ASM_X86_KEYWORDS, KEYWORDS_C, DOCKER_KEYWORDS, JS_KEYWORDS,
     PYTHON_KEYWORDS, RUST_KEYWORDS, SHELL_KEYWORDS, SQL_KEYWORDS, Keyword, 
@@ -8,48 +10,15 @@ use crate::state::State;
 use crate::language::Language;
 use crate::col::HighlightConfig;
 
-/**
- * Prüft, ob ein Zeichen Teil eines Identifiers / Wortes ist
- * (Buchstaben, Ziffern, `_` oder `$`).
- *
- * # Arguments
- * * `c` – Das zu prüfende Zeichen.
- *
- * # Returns
- * `true`, wenn das Zeichen zu einem Wort gehört.
- */
 fn is_word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '$'
 }
 
-/**
- * Prüft, ob das gegebene Wort in der Keyword-Liste vorkommt.
- *
- * # Arguments
- * * `word`     – Das zu suchende Wort.
- * * `keywords` – Slice von [`Keyword`]-Einträgen.
- *
- * # Returns
- * `true`, wenn das Wort ein Schlüsselwort ist.
- * z.B: while, for, void
- */
 fn is_keyword(word: &str, keywords: &[Keyword]) -> bool 
 {
     keywords.iter().any(|kw| kw.0 == word)
 }
 
-/**
- * Fügt eine formatierte Zeilennummer an den Ergebnis-String an,
- * sofern `state.flag_nr` gesetzt ist.
- *
- * Die Nummer wird je nach Größe mit unterschiedlicher
- * Anzahl Leerzeichen ausgerichtet (1–3 Ziffern).
- *
- * # Arguments
- * * `state`  – Aktueller Parser-Zustand (enthält `line_nr` und `flag_nr`).
- * * `result` – Ziel-String, an den die Ausgabe angehängt wird.
- * * `con`    – Highlight-Konfiguration mit Farbcodes.
- */
 pub fn append_line_number(state: &mut State, result: &mut String, con: &HighlightConfig) 
 {
     if !state.flag_nr {
@@ -64,28 +33,6 @@ pub fn append_line_number(state: &mut State, result: &mut String, con: &Highligh
     }
 }
 
-/**
- * Hebt eine einzelne Quellcode-Zeile farblich hervor und hängt
- * das Ergebnis an `result` an.
- *
- * Unterstützt je nach [`Language`]:
- * - Einzeilige Kommentare (`#`, `//`, `;`)
- * - Mehrzeilige C-/SQL-Kommentare (`/* … */`)
- * - Strings mit Escape-Sequenzen
- * - HTML-Tags
- * - Keyword-Highlighting
- *
- * # Arguments
- * * `line`   – Die zu verarbeitende Zeile.
- * * `lang`   – Erkannte Programmiersprache.
- * * `config` – Farb- und Format-Konfiguration.
- * * `result` – Ziel-String für die formatierte Ausgabe.
- * * `state`  – Parser-Zustand (Zeilennummer, Abbruchbedingung, …).
- *
- * # Returns
- * `true`, wenn das Limit `stop_at_line` erreicht wurde und
- * die Verarbeitung abgebrochen werden soll, sonst `false`.
- */
 pub fn highlight_line(line: &str, lang: Language, config: &HighlightConfig, result: &mut String, state: &mut State) -> bool 
 {
     if state.stop_at_line <= state.line_nr {
@@ -252,18 +199,18 @@ pub fn highlight_line(line: &str, lang: Language, config: &HighlightConfig, resu
                 }
             }
             let is_kw = match lang {
-                Language::Python                => is_keyword(&buf, PYTHON_KEYWORDS),
-                Language::JavaScript            => is_keyword(&buf, JS_KEYWORDS),
-                Language::Clang                 => is_keyword(&buf, KEYWORDS_C),
-                Language::Shell                 => is_keyword(&buf, SHELL_KEYWORDS),
-                Language::Docker                => is_keyword(&buf, DOCKER_KEYWORDS),
-                Language::AsmX86                => is_keyword(&buf, ASM_X86_KEYWORDS),
-                Language::Asm8051               => is_keyword(&buf, ASM_8051_KEYWORDS),
-                Language::Sql                   => is_keyword(&buf, SQL_KEYWORDS),
-                Language::Rust                  => is_keyword(&buf, RUST_KEYWORDS),
-                Language::LangDockerCompose     => is_keyword(&buf, DOCKER_COMPOSE_KEYWORDS),
-                Language::LangJava              => is_keyword(&buf, JAVA_KEYWORDS),
-                _                               => false,
+                Language::Python          => is_keyword(&buf, PYTHON_KEYWORDS),
+                Language::JavaScript      => is_keyword(&buf, JS_KEYWORDS),
+                Language::Clang          => is_keyword(&buf, KEYWORDS_C),
+                Language::Shell           => is_keyword(&buf, SHELL_KEYWORDS),
+                Language::Docker          => is_keyword(&buf, DOCKER_KEYWORDS),
+                Language::AsmX86          => is_keyword(&buf, ASM_X86_KEYWORDS),
+                Language::Asm8051         => is_keyword(&buf, ASM_8051_KEYWORDS),
+                Language::Sql             => is_keyword(&buf, SQL_KEYWORDS),
+                Language::Rust            => is_keyword(&buf, RUST_KEYWORDS),
+                Language::LangDockerCompose   => is_keyword(&buf, DOCKER_COMPOSE_KEYWORDS),
+                Language::LangJava        => is_keyword(&buf, JAVA_KEYWORDS),
+                _                         => false,
             };
             if is_kw {
                 result.push_str(config.color_keyword);
@@ -280,4 +227,52 @@ pub fn highlight_line(line: &str, lang: Language, config: &HighlightConfig, resu
     return false;
 }
 
+pub fn print_binary_file(filepath: &str, output: &mut String, state: &mut State, config: &HighlightConfig) {
+    let bytes = match fs::read(filepath) {
+        Ok(b) => b,
+        Err(e) => {
+            output.push_str(&format!("Fehler beim Lesen der Datei: {}\n", e));
+            return;
+        }
+    };
+    if bytes.is_empty() {
+        output.push_str("Datei ist leer.\n");
+        return;
+    }
+    let mut line_nr: u64 = 0;
+    for (i, chunk) in bytes.chunks(8).enumerate() {
+        output.push_str(config.color_header);
+        output.push_str(&format!("{:08x}  ", i * 8));
+        output.push_str(config.color_reset);
+        if state.flag_nr == true {
+            output.push_str(config.color_string);
+            output.push_str(&format!("{:08} ", line_nr));
+            output.push_str(config.color_reset);
+        }
+        output.push_str(config.color_keyword);
+        let new_line_char: &u8 = &0xA;
+        for byte in chunk {
+            if byte == new_line_char {
+                line_nr += 1;
+            }
+            output.push_str(&format!("{:02x} ", byte));
+        }
+        output.push_str(config.color_reset);
+        output.push_str(config.color_comment);
+        for _ in chunk.len()..8 {
+            output.push_str("   ");
+        }
+        output.push_str(config.color_reset);
+        output.push_str("  |");
+        for &byte in chunk {
+            if (32..=126).contains(&byte) {
+                output.push(byte as char);
+            } else {
+                output.push('.');
+            }
+        }
+        output.push_str("|\n");
+    }
+    output.push_str(&format!("\n{} Bytes insgesamt.\n", bytes.len()));
+}
 

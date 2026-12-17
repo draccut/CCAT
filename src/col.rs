@@ -1,10 +1,4 @@
 #[derive(Clone)]
-/**
- * Konfiguration der Farben und Formatierungszeichen für Syntax-Highlighting.
- *
- * Enthält ANSI-Escape-Sequenzen (Terminal) oder HTML-Spans,
- * je nachdem welche Factory-Methode verwendet wird.
- */
 pub struct HighlightConfig {
     pub color_keyword: &'static str,
     pub color_string: &'static str,
@@ -19,14 +13,25 @@ pub struct HighlightConfig {
     pub new_line: &'static str
 }
 
+impl HighlightConfig {
+    pub fn html_colors() -> Self {
+        Self {
+            color_keyword: "<span style='color: #0000DD; font-weight: bold;'>",
+            color_string:  "<span style='color: #855500;'>",
+            color_comment: "<span style='color: #ffff00; font-style: italic;'>",
+            color_header:  "<span style='color: #75803B;'>",
+            color_tag:     "<span style='color: #A70022;'>",
+            color_numbers: "<span style='color: #ff0000;'>",
+            color_reset:   "</span>",
+            color_hex:     "<span style='color: #ff0000'>",
+            color_ip:      "<span style='color: #ffff00'>",
+            color_timestamp: "<span style='color: #555555'>",
+            new_line:      "<br>",
+        }
+    }
+}
+
 impl Default for HighlightConfig {
-    /**
-     * Erzeugt die Standard-Konfiguration mit ANSI-24-Bit-Farben
-     * für die Ausgabe im Terminal.
-     *
-     * # Returns
-     * Eine [`HighlightConfig`] mit Neon-Farbschema und `\n` als Zeilenumbruch.
-     */
     fn default() -> Self {
         Self {
             color_keyword:   "\x1b[38;2;0;255;255m",   // Neon-Cyan
@@ -43,3 +48,4 @@ impl Default for HighlightConfig {
         }
     }
 }
+

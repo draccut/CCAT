@@ -4,18 +4,6 @@ use crate::col::HighlightConfig;
 const BINARY_LINE_LENGTH: usize = 48;
 const HEADER_LENGTH_BYTE: u32 = 38;
 
-/**
- * Gibt den Inhalt einer Datei als farbigen Hex-Dump direkt
- * auf stdout aus (ähnlich `xxd` / `hexdump`).
- *
- * Im Gegensatz zu [`print_binary_file`] schreibt diese Funktion
- * nicht in einen String, sondern verwendet `print!` / `println!`.
- *
- * # Arguments
- * * `filepath` – Pfad zur Datei.
- * * `state`    – Zustand (Zeilennummer, Flag für Nummerierung).
- * * `config`   – Highlight-Konfiguration.
- */
 pub fn print_hex_file(filepath: &str, state: &mut State, config: &HighlightConfig) {
     let mut file: std::fs::File = match std::fs::File::open(filepath) {
         Ok(opened_file) => opened_file,
@@ -98,20 +86,6 @@ pub fn print_hex_file(filepath: &str, state: &mut State, config: &HighlightConfi
     println!("{}{}{}Bytes insgesamt.", config.new_line, bytes_read, config.new_line);
 }
 
-/**
- * Hebt eine einzelne Log-Zeile farblich hervor und gibt sie
- * direkt auf stdout aus.
- *
- * Erkannte Muster:
- * - `[timestamp]` → `color_timestamp`
- * - `[ip]`        → `color_ip`
- * - `0xHH`        → `color_hex`
- *
- * # Arguments
- * * `line`   – Die zu verarbeitende Log-Zeile.
- * * `state`  – Zustand (Zeilennummer, Flag für Nummerierung).
- * * `config` – Highlight-Konfiguration.
- */
 pub fn log_highlight_line(line: &str, state: &mut State, config: &HighlightConfig) {
     let line_bytes: &[u8] = line.as_bytes();
     let mut index: usize = 0;
@@ -172,17 +146,6 @@ pub fn log_highlight_line(line: &str, state: &mut State, config: &HighlightConfi
     print!("{}", config.new_line);
 }
 
-/**
- * Liest eine Binärdatei und gibt sie als C-Array aus
- *
- * Bsp:
- * const unsigned char BUFF[145] = {
- * 0x5B, 0x70, 0x61, 0x63, 0x6B, 0x61, 0x67 . . .
- *
- * # Arguments
- * * `filename` – Pfad zur Eingabedatei.
- * * `config`   – Highlight-Konfiguration (für Keyword-/Zahlenfarben).
- */
 pub fn to_c_array(filename: &str, config: &HighlightConfig) {
     let mut input_file: std::fs::File = match std::fs::File::open(filename) {
         Ok(opened_file) => opened_file,
@@ -210,15 +173,21 @@ pub fn to_c_array(filename: &str, config: &HighlightConfig) {
             }
         }
     }
-    println!("{}const unsigned char BUFF[{}] = {{", config.color_keyword, file_size);
+    println!("{}const unsigned char BUFF[1822][4] = {{", config.color_keyword);
     let mut index: usize = 0;
     while index < file_size {
-        print!("{}0x{:02X}{}", config.color_numbers, data_buffer[index], config.color_reset);
+        if index % 16 == 0 {
+            print!("    ");
+        }
+        print!("{}0x{:08X}{}", config.color_numbers, data_buffer[index], config.color_reset);
         if index + 1 < file_size {
             print!(", ");
         }
-        if (index + 1) % 32 == 0 {
+        if (index + 1) % 16 == 0 {
             println!("");
+        }
+        if index > (16 * 1822) {
+            return;
         }
         index += 1;
     }
@@ -226,17 +195,6 @@ pub fn to_c_array(filename: &str, config: &HighlightConfig) {
     println!("{}}};{}", config.color_keyword, config.color_reset);
 }
 
-/**
- * Gibt eine formatierte Zeilennummer auf stdout aus,
- * sofern `state.flag_nr` gesetzt ist.
- *
- * Die Ausrichtung erfolgt analog zu [`append_line_number`],
- * verwendet jedoch `color_header` statt `color_numbers`.
- *
- * # Arguments
- * * `state`  – Aktueller Zustand (nur lesend).
- * * `config` – Highlight-Konfiguration.
- */
 fn print_line_number(state: &State, config: &HighlightConfig) {
     if !state.flag_nr {
         return;
@@ -251,3 +209,4 @@ fn print_line_number(state: &State, config: &HighlightConfig) {
     };    
     print!("{}", formatted_line);
 }
+
